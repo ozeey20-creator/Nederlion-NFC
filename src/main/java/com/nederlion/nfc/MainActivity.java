@@ -25,7 +25,7 @@ import android.widget.TextView;
 import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
-    private static final String TEST_PAGE = "https://orange-lion.netlify.app/nfc.html";
+    private static final String TEST_PAGE = "https://nederland-lion.netlify.app/nfc.html";
     private static final int ORANGE = Color.rgb(232, 115, 12);
 
     private EditText url;
