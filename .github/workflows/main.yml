@@ -1,4 +1,4 @@
-name: Build Nederlion APK
+name: Build Probe Lab APK
 on:
   push:
   workflow_dispatch:
@@ -24,13 +24,16 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Nederlion-NFC-APK
+          name: Probe-Lab-NFC-APK
           path: build/outputs/apk/debug/*.apk
           if-no-files-found: error
       # Always the same download link: /releases/latest/download/Nederlion-NFC.apk
+      # Only from the main branch, so a test build never replaces the app people download
       - name: Publish download link
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp build/outputs/apk/debug/*.apk Nederlion-NFC.apk
-          gh release create "build-${{ github.run_number }}" Nederlion-NFC.apk --title "Nederlion NFC ${{ github.run_number }}" --notes "Android app for the NFC test" --latest
+          cp Nederlion-NFC.apk Probe-Lab-NFC.apk
+          gh release create "build-${{ github.run_number }}" Nederlion-NFC.apk Probe-Lab-NFC.apk --title "Probe Lab NFC ${{ github.run_number }}" --notes "Android app for the NFC test" --latest

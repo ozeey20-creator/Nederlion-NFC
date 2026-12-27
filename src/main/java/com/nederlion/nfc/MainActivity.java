@@ -26,7 +26,7 @@ import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
     private static final String TEST_PAGE = "https://nederland-lion.netlify.app/nfc.html";
-    private static final int ORANGE = Color.rgb(232, 115, 12);
+    private static final int GOLD = Color.rgb(224, 165, 46);
 
     private EditText url;
     private TextView status;
@@ -38,27 +38,32 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         adapter = NfcAdapter.getDefaultAdapter(this);
 
-        // The lion fills the screen; the controls stand on a dark panel at the bottom
+        // The logo stands at the top; the controls stand on a dark panel at the bottom
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.rgb(0, 22, 56));
-        ImageView lion = new ImageView(this);
-        lion.setImageResource(R.drawable.lion);
-        lion.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        root.addView(lion, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.setBackgroundColor(Color.rgb(10, 13, 19));
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.VERTICAL);
+        top.setPadding(0, dp(48), 0, 0);
+        root.addView(top, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.logo);
+        logo.setContentDescription("Probe Lab");
+        logo.setAdjustViewBounds(true);
+        top.addView(logo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView title = new TextView(this);
-        title.setText("Nederlion\nNFC Tester");
-        title.setTextSize(28);
+        title.setText("NFC Tester");
+        title.setTextSize(26);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(Color.rgb(255, 154, 61));
-        title.setGravity(Gravity.END);
-        title.setPadding(dp(20), dp(56), dp(20), 0);
-        root.addView(title, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        title.setTextColor(Color.rgb(240, 184, 74));
+        title.setGravity(Gravity.CENTER_HORIZONTAL);
+        title.setPadding(dp(20), dp(8), dp(20), 0);
+        top.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(20), dp(16), dp(20), dp(56));
-        panel.setBackgroundColor(Color.argb(225, 4, 24, 58));
+        panel.setBackgroundColor(Color.argb(240, 20, 25, 35));
         root.addView(panel, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
         status = new TextView(this);
@@ -77,8 +82,8 @@ public class MainActivity extends Activity {
         url.setText(last.isEmpty() ? TEST_PAGE : last);
         panel.addView(url);
 
-        panel.addView(button("Start NFC", ORANGE, v -> startTag()));
-        panel.addView(button("Stop NFC", Color.rgb(29, 61, 105), v -> stopTag()));
+        panel.addView(button("Start NFC", GOLD, v -> startTag()));
+        panel.addView(button("Stop NFC", Color.rgb(43, 51, 66), v -> stopTag()));
         setContentView(root);
     }
 
@@ -91,7 +96,7 @@ public class MainActivity extends Activity {
         b.setText(text);
         b.setTextSize(18);
         b.setAllCaps(false);
-        b.setTextColor(Color.WHITE);
+        b.setTextColor(color == GOLD ? Color.rgb(27, 17, 0) : Color.WHITE);
         b.setBackgroundTintList(ColorStateList.valueOf(color));
         b.setOnClickListener(action);
         return b;
