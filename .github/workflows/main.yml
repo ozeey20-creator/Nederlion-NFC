@@ -30,6 +30,7 @@ jobs:
       # Always the same download link: /releases/latest/download/Probe-Lab-NFC.apk
       # Nederlion-NFC.apk is the same file for QR codes of older program versions.
       - name: Publish download link
+        if: github.ref == 'refs/heads/main'   # other branches only build, for testing
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
