@@ -25,8 +25,9 @@ import android.widget.TextView;
 import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
-    private static final String TEST_PAGE = "https://nederland-lion.netlify.app/nfc.html";
-    private static final int ORANGE = Color.rgb(232, 115, 12);
+    private static final String TEST_PAGE = "https://probelab.netlify.app/nfc.html";
+    private static final int GOLD = Color.rgb(224, 165, 46);
+    private static final int BACKGROUND = Color.rgb(17, 18, 22);
 
     private EditText url;
     private TextView status;
@@ -38,27 +39,32 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         adapter = NfcAdapter.getDefaultAdapter(this);
 
-        // The lion fills the screen; the controls stand on a dark panel at the bottom
+        // The Probe Lab logo stands at the top; the controls are on a panel at the bottom
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.rgb(0, 22, 56));
-        ImageView lion = new ImageView(this);
-        lion.setImageResource(R.drawable.lion);
-        lion.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        root.addView(lion, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.setBackgroundColor(BACKGROUND);
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.VERTICAL);
+        head.setPadding(0, dp(48), 0, 0);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.lion);
+        logo.setAdjustViewBounds(true);
+        logo.setContentDescription("Probe Lab");
+        head.addView(logo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView title = new TextView(this);
-        title.setText("Nederlion\nNFC Tester");
-        title.setTextSize(28);
+        title.setText("NFC Tester");
+        title.setTextSize(26);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(Color.rgb(255, 154, 61));
-        title.setGravity(Gravity.END);
-        title.setPadding(dp(20), dp(56), dp(20), 0);
-        root.addView(title, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        title.setTextColor(GOLD);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, dp(8), 0, 0);
+        head.addView(title);
+        root.addView(head, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(20), dp(16), dp(20), dp(56));
-        panel.setBackgroundColor(Color.argb(225, 4, 24, 58));
+        panel.setBackgroundColor(Color.argb(235, 28, 31, 39));
         root.addView(panel, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
         status = new TextView(this);
@@ -74,11 +80,11 @@ public class MainActivity extends Activity {
         url.setTextColor(Color.WHITE);
         url.setHintTextColor(Color.LTGRAY);
         String last = getSharedPreferences("tag", 0).getString("url", "");
-        url.setText(last.isEmpty() ? TEST_PAGE : last);
+        url.setText(last.isEmpty() || last.contains("nederland-lion") ? TEST_PAGE : last);
         panel.addView(url);
 
-        panel.addView(button("Start NFC", ORANGE, v -> startTag()));
-        panel.addView(button("Stop NFC", Color.rgb(29, 61, 105), v -> stopTag()));
+        panel.addView(button("Start NFC", GOLD, v -> startTag()));
+        panel.addView(button("Stop NFC", Color.rgb(179, 38, 30), v -> stopTag()));
         setContentView(root);
     }
 
@@ -91,7 +97,7 @@ public class MainActivity extends Activity {
         b.setText(text);
         b.setTextSize(18);
         b.setAllCaps(false);
-        b.setTextColor(Color.WHITE);
+        b.setTextColor(color == GOLD ? Color.rgb(27, 17, 0) : Color.WHITE);
         b.setBackgroundTintList(ColorStateList.valueOf(color));
         b.setOnClickListener(action);
         return b;
