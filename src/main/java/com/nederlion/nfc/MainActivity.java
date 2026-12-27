@@ -13,12 +13,16 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.nfc.NfcAdapter;
 import android.nfc.cardemulation.CardEmulation;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
@@ -29,6 +33,9 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+
+import java.util.HashSet;
+import java.util.Set;
 
 public class MainActivity extends Activity {
     private static final String TEST_PAGE = "https://probelab.netlify.app/nfc.html";
@@ -41,16 +48,41 @@ public class MainActivity extends Activity {
     private static final int GREEN = Color.rgb(111, 220, 160);
     private static final int ASK_PERMISSION = 1, ASK_VISIBLE = 2, VISIBLE_SECONDS = 180;
     private TextView blueStatus;
-    private boolean blueOn;
-    // The iPhone connects or pairs: Android reports it here, also while the pairing question is on the screen
+    private final Handler clock = new Handler(Looper.getMainLooper());
+    private final Set<String> connected = new HashSet<>();   // iPhones that got their PASS and are still connected
+    // Android tells it when an iPhone pairs or connects, also while the pairing question is on the screen
     private final BroadcastReceiver blueEvents = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
             BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
-            if (!blueOn || device == null || !mayBePhone(device)) return;
-            if (BluetoothDevice.ACTION_BOND_STATE_CHANGED.equals(intent.getAction())
-                    && intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, 0) != BluetoothDevice.BOND_BONDED) return;
-            bluePass(device);
+            if (device == null || intent.getAction() == null) return;
+            switch (intent.getAction()) {
+                case BluetoothDevice.ACTION_ACL_DISCONNECTED:
+                    connected.remove(device.getAddress());
+                    break;
+                case BluetoothDevice.ACTION_BOND_STATE_CHANGED:
+                    if (intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, 0) == BluetoothDevice.BOND_BONDED) bluePass(device);
+                    break;
+                default:   // connected, or the iPhone asks to pair: both need working Bluetooth on the iPhone
+                    bluePass(device);
+            }
+        }
+    };
+    // Not every phone sends those messages in time, so the paired phones are also looked at every second
+    private final Runnable look = new Runnable() {
+        @Override
+        public void run() {
+            try {
+                if (blueAllowed() && blue() != null && blue().isEnabled()) {
+                    for (BluetoothDevice device : blue().getBondedDevices()) {
+                        if (isConnected(device)) bluePass(device);
+                        else connected.remove(device.getAddress());
+                    }
+                }
+            } catch (SecurityException e) {
+                // the permission was taken away; Start asks for it again
+            }
+            clock.postDelayed(this, 1000);
         }
     };
 
@@ -98,7 +130,7 @@ public class MainActivity extends Activity {
         panel.addView(button("Start NFC", GOLD, v -> startTag()));
         panel.addView(button("Stop NFC", Color.rgb(179, 38, 30), v -> stopTag()));
         blueStatus = new TextView(this);
-        blueStatus.setText("Bluetooth test: stopped");
+        blueStatus.setText("Bluetooth: press Start, then connect the iPhone");
         blueStatus.setTextSize(17);
         blueStatus.setTypeface(Typeface.DEFAULT_BOLD);
         blueStatus.setTextColor(Color.WHITE);
@@ -108,9 +140,12 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         IntentFilter events = new IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED);
+        events.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);
         events.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
+        events.addAction(BluetoothDevice.ACTION_PAIRING_REQUEST);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(blueEvents, events, Context.RECEIVER_EXPORTED);
         else registerReceiver(blueEvents, events);
+        clock.post(look);
     }
 
     private int dp(int value) {
@@ -166,7 +201,7 @@ public class MainActivity extends Activity {
     }
 
     private void startBlue() {
-        blueOn = false;
+        connected.clear();   // Start again gives a new PASS, also for an iPhone that is still connected
         if (blue() == null) {
             blueSay("This phone has no Bluetooth", Color.WHITE);
             return;
@@ -196,44 +231,61 @@ public class MainActivity extends Activity {
             blueSay("Bluetooth test: not allowed. Press Start again and choose Allow", Color.WHITE);
             return;
         }
-        blueOn = true;
         String name = null;
         try {
             name = blue().getName();
         } catch (SecurityException e) {
             // the name is only shown as help
         }
-        blueSay("Waiting for the iPhone. On the iPhone open Settings > Bluetooth and tap "
+        if (connected.isEmpty()) blueSay("Waiting for the iPhone. On the iPhone open Settings > Bluetooth and tap "
                 + (name == null ? "the name of this phone" : "\"" + name + "\""), Color.WHITE);
     }
 
+    private static boolean isConnected(BluetoothDevice device) {
+        try {
+            return Boolean.TRUE.equals(BluetoothDevice.class.getMethod("isConnected").invoke(device));
+        } catch (ReflectiveOperationException e) {
+            return false;   // then only the messages above count
+        }
+    }
+
     /** A headset, watch or keyboard that connects by itself must not count as the iPhone. */
-    private boolean mayBePhone(BluetoothDevice device) {
+    private boolean mayBePhone(BluetoothDevice device, String name) {
+        if (name != null && (name.contains("iPhone") || name.contains("iPad"))) return true;
         try {
             BluetoothClass kind = device.getBluetoothClass();
             if (kind == null) return true;
             int major = kind.getMajorDeviceClass();
-            return major == BluetoothClass.Device.Major.PHONE || major == BluetoothClass.Device.Major.UNCATEGORIZED
-                    || major == BluetoothClass.Device.Major.MISC;
+            return major != BluetoothClass.Device.Major.AUDIO_VIDEO && major != BluetoothClass.Device.Major.WEARABLE
+                    && major != BluetoothClass.Device.Major.PERIPHERAL && major != BluetoothClass.Device.Major.HEALTH
+                    && major != BluetoothClass.Device.Major.IMAGING;
         } catch (SecurityException e) {
             return false;
         }
     }
 
     private void bluePass(BluetoothDevice device) {
-        blueOn = false;
         String name = null;
         try {
             name = device.getName();
         } catch (SecurityException e) {
             // the name is only shown as help
         }
-        blueSay("PASS - Bluetooth works. Connected: " + (name == null ? "iPhone" : name)
-                + "\nOn the iPhone tap (i) > Forget This Device", GREEN);
+        if (!mayBePhone(device, name) || !connected.add(device.getAddress())) return;
+        blueSay("PASS - Bluetooth works\nConnected: " + (name == null ? "iPhone" : name)
+                + "\nAfter the test: Forget This Device on the iPhone", GREEN);
+        try {
+            ToneGenerator beep = new ToneGenerator(AudioManager.STREAM_MUSIC, 80);
+            beep.startTone(ToneGenerator.TONE_PROP_ACK, 300);
+            clock.postDelayed(beep::release, 600);
+        } catch (RuntimeException e) {
+            // no sound: the text is enough
+        }
     }
 
     @Override
     protected void onDestroy() {
+        clock.removeCallbacksAndMessages(null);
         unregisterReceiver(blueEvents);
         super.onDestroy();
     }
