@@ -37,3 +37,11 @@ jobs:
           cp build/outputs/apk/debug/*.apk Probe-Lab-NFC.apk
           cp Probe-Lab-NFC.apk Nederlion-NFC.apk
           gh release create "build-${{ github.run_number }}" Probe-Lab-NFC.apk Nederlion-NFC.apk --title "Probe Lab NFC ${{ github.run_number }}" --notes "Android app for the NFC test" --latest
+      # A test build never becomes the version behind the QR code (prerelease, not latest)
+      - name: Publish test build
+        if: github.ref != 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/outputs/apk/debug/*.apk Probe-Lab-Test.apk
+          gh release create "test-${{ github.run_number }}" Probe-Lab-Test.apk --title "Probe Lab test ${{ github.run_number }}" --notes "Test build" --prerelease --latest=false --target "$GITHUB_SHA"
